@@ -110,6 +110,7 @@ window fixes of the launcher script are missing (see below).
 | Empty windows ("ScanSnap Home", "Form1") appear at startup, one of them black and fullscreen, and cannot be closed. These are invisible helper forms of `SshRegister.exe`, `SshCloudMonitor.exe` and `PfuSsMon.exe`. | The `scansnap-home` launcher script hides them |
 | The scan window freezes after the scan. ScanSnap Home minimizes it during the scan; Wine shows it again afterwards although it remains minimized as far as Windows is concerned. | The launcher script restores the window on the Windows side (`files/RestoreIfMinimized.cs`) |
 | "Exit" in the tray icon menu does not respond. The menu opens with its bottom edge at the mouse pointer, so the last entry lies over the panel, which intercepts the clicks under Cinnamon. | Patch `SshTaskTray.exe` so that it moves the menu into the work area after opening (`tools/TrayMenuPatch.cs`, `files/TrayMenuFix.cs`) |
+| "An unexpected error has occurred", after which ScanSnap Home quits, e.g. when the mouse rests on a folder in the folder list. `FoldersManager.GetUncPath` asks WMI whether a folder lies on a network drive; Wine's WMI rejects the object path `Win32_LogicalDisk='…'`, and the exception is not caught. | Patch `PfuSshMain.exe` so that `GetUncPath` returns the path unchanged, which is what Windows returns for every local drive (`tools/UncPathPatch.cs`) |
 | With several monitors, the tray icon disappears, leaving behind a black, unclickable box. Wine 9.0 shifts docked tray icons by the offset of the virtual screen if the primary monitor is not at the far left, and does so again on every update of the icon (fixed in Wine 10). | The launcher script immediately moves the icon back to its place in the tray |
 | The start menu shows the Wine icon instead of the ScanSnap icon. | Switch menu entries to the ScanSnap icon and the launcher script |
 
@@ -141,6 +142,7 @@ tweaks has not been tested.
 | `tools/PipePatch.cs` | Switches the WCF named pipe bindings created in code to `SecurityMode.None` |
 | `files/TrayMenuFix.cs` | Keeps the tray menu above the panel, installed next to `SshTaskTray.exe` |
 | `tools/TrayMenuPatch.cs` | Hooks `TrayMenuFix` into `SshTaskTray.exe` |
+| `tools/UncPathPatch.cs` | Removes the WMI drive query from `FoldersManager.GetUncPath` in `PfuSshMain.exe` |
 | `tools/JitCheck.cs` | Checks patched assemblies for invalid IL code |
 
 The script compiles the C# sources inside Wine using the C# compiler that ships with

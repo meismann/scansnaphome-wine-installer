@@ -286,19 +286,21 @@ EOF
 }
 
 build_tools() {
-    log "Hilfswerkzeuge bauen (Mono.Cecil, PipePatch, TrayMenuPatch, JitCheck, RestoreIfMinimized)"
+    log "Hilfswerkzeuge bauen (Mono.Cecil, PipePatch, TrayMenuPatch, UncPathPatch, JitCheck, RestoreIfMinimized)"
     mkdir -p "$TOOLS_DIR" "$CACHE_DIR"
     local nupkg=$CACHE_DIR/mono.cecil.$CECIL_VERSION.nupkg
     [ -s "$nupkg" ] || curl -fsSL -o "$nupkg" "https://www.nuget.org/api/v2/package/Mono.Cecil/$CECIL_VERSION" \
         || die "Download von Mono.Cecil fehlgeschlagen."
     unzip -oqj "$nupkg" 'lib/net40/Mono.Cecil.dll' 'lib/net40/Mono.Cecil.Rocks.dll' -d "$TOOLS_DIR" \
         || die "Entpacken von Mono.Cecil fehlgeschlagen."
-    cp "$REPO_DIR/tools/PipePatch.cs" "$REPO_DIR/tools/TrayMenuPatch.cs" "$REPO_DIR/tools/JitCheck.cs" \
+    cp "$REPO_DIR/tools/PipePatch.cs" "$REPO_DIR/tools/TrayMenuPatch.cs" "$REPO_DIR/tools/UncPathPatch.cs" \
+        "$REPO_DIR/tools/JitCheck.cs" \
         "$REPO_DIR/files/RestoreIfMinimized.cs" "$REPO_DIR/files/TrayMenuFix.cs" "$TOOLS_DIR/"
     (
         cd "$TOOLS_DIR" || exit 1
         wine "$CSC" /nologo /r:Mono.Cecil.dll /r:Mono.Cecil.Rocks.dll /out:PipePatch.exe PipePatch.cs &&
         wine "$CSC" /nologo /r:Mono.Cecil.dll /r:Mono.Cecil.Rocks.dll /out:TrayMenuPatch.exe TrayMenuPatch.cs &&
+        wine "$CSC" /nologo /r:Mono.Cecil.dll /out:UncPathPatch.exe UncPathPatch.cs &&
         wine "$CSC" /nologo /target:library /platform:x86 /r:System.Windows.Forms.dll /r:System.Drawing.dll \
             /out:TrayMenuFix.dll TrayMenuFix.cs &&
         wine "$CSC" /nologo /platform:x86 /out:JitCheck.exe JitCheck.cs &&
@@ -381,6 +383,31 @@ $result"
     cd - >/dev/null || true
 }
 
+patch_unc_path() {
+    log "WMI-Abfrage der Laufwerksart entfernen (PfuSshMain.exe)"
+    # FoldersManager.GetUncPath fragt per WMI, ob ein Ordner auf einem Netzlaufwerk liegt. Wines WMI
+    # lehnt den Objektpfad ab, und ScanSnap Home meldet »Es ist ein unerwarteter Fehler aufgetreten«,
+    # z. B. sobald die Maus über einem Ordner in der Ordnerliste ruht.
+    local out=$TOOLS_DIR/out/PfuSshMain.exe result
+    cd "$PFU_HOME" || die "$PFU_HOME fehlt."
+    rm -f "$out"
+    wine "$TOOLS_DIR/UncPathPatch.exe" "$(winpath "$PFU_HOME/PfuSshMain.exe")" "$(winpath "$out")" >/dev/null 2>&1
+    case $? in
+        0) [ -s "$out" ] || die "UncPathPatch hat keine Datei erzeugt."
+           [ -f PfuSshMain.exe.orig ] || cp -p PfuSshMain.exe PfuSshMain.exe.orig
+           cp "$out" PfuSshMain.exe ;;
+        1) info "Bereits angepasst." ;;
+        *) die "UncPathPatch ist bei PfuSshMain.exe fehlgeschlagen." ;;
+    esac
+    cp "$TOOLS_DIR/JitCheck.exe" "$PFU_HOME/zz_JitCheck.exe"
+    result=$(wine zz_JitCheck.exe PfuSshMain.exe 2>&1 | tr -d '\r')
+    rm -f "$PFU_HOME/zz_JitCheck.exe"
+    info "JIT-Prüfung: $(echo "$result" | tail -1)"
+    echo "$result" | grep -q 'invalid 0$' || die "Gepatchtes PfuSshMain.exe enthält ungültigen Code:
+$result"
+    cd - >/dev/null || true
+}
+
 install_launcher() {
     log "Startskript und Menüeinträge einrichten"
     mkdir -p "$(dirname "$LAUNCHER")" "$HELPER_DIR"
@@ -432,6 +459,7 @@ main() {
     build_tools
     patch_pipe_assemblies
     patch_tray_menu
+    patch_unc_path
     install_launcher
     stop_wine
 
