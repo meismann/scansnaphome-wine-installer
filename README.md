@@ -79,7 +79,9 @@ The script works through the steps one after another. **In two places you have t
 2. **Installation:** The script starts the patched copy of the installer. Click through the wizard
    and choose **`C:\ScanSnapData` as the data storage folder**. On Linux this is
    `~/.wine/drive_c/ScanSnapData`, which is where your scans end up. At the end, ScanSnap Home
-   starts the connection wizard. Cancel it and confirm in the terminal with Enter.
+   starts the connection wizard. Cancel it and confirm in the terminal with Enter. At this point
+   ScanSnap Home may also report "ScanSnap Home could not be started". This is expected: the
+   tweaks are not applied yet. Close the message and press Enter in the terminal.
 
 After that, the script applies the remaining tweaks without further input. Expect a good half hour
 in total; .NET 4.8 alone takes several minutes.

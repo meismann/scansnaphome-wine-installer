@@ -213,10 +213,15 @@ run_inner_installer() {
     info "WICHTIG: Beim Datenspeicherordner  C:\\ScanSnapData  wählen."
     info "Am Ende startet ScanSnap Home mit dem Verbindungsassistenten. Den kannst du abbrechen;"
     info "verbunden wird nach dem Ende dieses Skripts (per WLAN, siehe README)."
+    info "Die Meldung »ScanSnap Home konnte nicht gestartet werden« ist an dieser Stelle normal:"
+    info "Die Anpassungen fehlen noch. Schließe sie und drücke hier im Terminal Enter."
     (cd "$SETUP_DIR" && wine SSHDownloadInstaller.exe >/dev/null 2>&1 &)
     sleep 10
     while ps -eo args | grep -q '^C:.*SSHDownloadInstaller\.ex[e]'; do sleep 5; done
-    pause "Wenn die Installation abgeschlossen ist (oder ScanSnap Home schon läuft), weiter mit"
+    printf '\a'
+    info "Der Installationsassistent ist beendet. Die Anpassungen nach der Installation fehlen noch;"
+    info "bis dahin meldet ScanSnap Home »ScanSnap Home konnte nicht gestartet werden«."
+    pause "Fehlermeldung und Verbindungsassistent schließen, dann weiter mit"
     [ -f "$PFU_HOME/PfuSshMain.exe" ] || die "ScanSnap Home wurde nicht installiert ($PFU_HOME fehlt)."
     stop_wine
     mark_done installed
